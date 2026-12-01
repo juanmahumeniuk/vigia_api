@@ -28,7 +28,7 @@ const { app } = await import('../src/app.ts');
 const { pool } = await import('../src/db/index.ts');
 const { migrar } = await import('../src/migrate.ts');
 const { bandeja } = await import('../src/mail.ts');
-const { bandejaPush } = await import('../src/push.ts');
+const { bandejaPush, bandejaPushChat } = await import('../src/push.ts');
 const { lunesDeEstaSemana } = await import('../src/routes/rondines.ts');
 const { sembrar, PASSWORD_SEED } = await import('../scripts/seed.ts');
 
@@ -517,6 +517,34 @@ describe('notificaciones push (FCM)', () => {
         await pedir('POST', `/api/v1/alertas/${creada2.body.id}/cancelar`, { token: maria });
         await pedir('DELETE', '/api/v1/yo/dispositivo', { token: maria, body: { token: 'tok-maria' } });
         await pedir('DELETE', '/api/v1/yo/dispositivo', { token: jorge, body: { token: 'tok-compartido' } });
+    });
+
+    it('envía push de chat a los demás vecinos activos (excluye al autor)', async () => {
+        const esperarPushChat = async (desde: number) => {
+            for (let i = 0; i < 100 && bandejaPushChat.length <= desde; i++) {
+                await new Promise((r) => setTimeout(r, 20));
+            }
+        };
+
+        assert.equal((await pedir('PUT', '/api/v1/yo/dispositivo', { token: maria, body: { token: 'tok-chat-maria' } })).status, 204);
+        assert.equal((await pedir('PUT', '/api/v1/yo/dispositivo', { token: laura, body: { token: 'tok-chat-laura' } })).status, 204);
+        assert.equal((await pedir('PUT', '/api/v1/yo/dispositivo', { token: jorge, body: { token: 'tok-chat-jorge' } })).status, 204);
+
+        const antes = bandejaPushChat.length;
+        const msg = await pedir('POST', '/api/v1/mensajes', { token: jorge, body: { texto: '¿Alguien vio un auto blanco?' } });
+        assert.equal(msg.status, 201);
+        await esperarPushChat(antes);
+
+        assert.equal(bandejaPushChat.length, antes + 1);
+        const aviso = bandejaPushChat.at(-1)!;
+        assert.equal(aviso.mensajeId, msg.body.id);
+        assert.equal(aviso.texto, '¿Alguien vio un auto blanco?');
+        assert.equal(aviso.tieneFoto, false);
+        assert.deepEqual([...aviso.tokens].sort(), ['tok-chat-laura', 'tok-chat-maria']);
+
+        await pedir('DELETE', '/api/v1/yo/dispositivo', { token: maria, body: { token: 'tok-chat-maria' } });
+        await pedir('DELETE', '/api/v1/yo/dispositivo', { token: laura, body: { token: 'tok-chat-laura' } });
+        await pedir('DELETE', '/api/v1/yo/dispositivo', { token: jorge, body: { token: 'tok-chat-jorge' } });
     });
 });
 
