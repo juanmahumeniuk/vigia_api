@@ -5,10 +5,10 @@
 // desarrollar sin Firebase.
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getMessaging, type Messaging } from 'firebase-admin/messaging';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { config } from './config.ts';
 import { db } from './db/index.ts';
-import { dispositivosPush } from './db/schema.ts';
+import { dispositivosPush, vecinos } from './db/schema.ts';
 
 export type AvisoPushAlerta = {
     alertaId: number;
@@ -52,6 +52,16 @@ if (config.firebase) {
             }),
         });
     mensajeria = getMessaging(app);
+}
+
+/** Tokens FCM de los vecinos activos menos [vecinoId] (el que disparó el SOS o escribió en el chat). */
+export async function tokensDeLosDemas(vecinoId: number): Promise<string[]> {
+    const filas = await db
+        .select({ token: dispositivosPush.token })
+        .from(dispositivosPush)
+        .innerJoin(vecinos, eq(vecinos.id, dispositivosPush.vecinoId))
+        .where(and(eq(vecinos.activo, true), ne(vecinos.id, vecinoId)));
+    return filas.map((f) => f.token);
 }
 
 type PayloadMulticast = {

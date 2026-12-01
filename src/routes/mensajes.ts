@@ -1,11 +1,11 @@
 // Chat general del barrio (Inicio de la app). Sin WebSockets en el hosting: la app hace polling con
 // ?despues=<id del último mensaje que tiene> y recibe solo los nuevos.
 import { Router } from 'express';
-import { and, asc, desc, eq, gt, ne, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, gt, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.ts';
-import { dispositivosPush, mensajes, vecinos } from '../db/schema.ts';
+import { mensajes, vecinos } from '../db/schema.ts';
 import { invalido } from '../errors.ts';
-import { enviarPushChatSinEsperar } from '../push.ts';
+import { enviarPushChatSinEsperar, tokensDeLosDemas } from '../push.ts';
 import * as validar from '../validar.ts';
 import { fotoPropia } from './fotos.ts';
 import { autor } from './publicaciones.ts';
@@ -57,18 +57,14 @@ rutasMensajes.post('/mensajes', async (req, res) => {
     if (mensaje) {
         const yo = req.vecino.id;
         void (async () => {
-            const dispositivos = await db
-                .select({ token: dispositivosPush.token })
-                .from(dispositivosPush)
-                .innerJoin(vecinos, eq(vecinos.id, dispositivosPush.vecinoId))
-                .where(and(eq(vecinos.activo, true), ne(vecinos.id, yo)));
-            if (dispositivos.length > 0) {
+            const tokens = await tokensDeLosDemas(yo);
+            if (tokens.length > 0) {
                 enviarPushChatSinEsperar({
                     mensajeId: mensaje.id,
                     autorNombre: mensaje.autor,
                     texto: mensaje.texto,
                     tieneFoto: mensaje.foto_id !== null,
-                    tokens: dispositivos.map((d) => d.token),
+                    tokens,
                 });
             }
         })().catch((e) => console.error('[push] error preparando envío chat:', e?.message));
