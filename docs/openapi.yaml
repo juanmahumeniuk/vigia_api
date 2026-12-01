@@ -150,7 +150,7 @@ paths:
     put:
       tags: [Perfil]
       summary: Registrar o actualizar el token FCM de este dispositivo
-      description: Asocia el token FCM al vecino actual para recibir notificaciones push de alertas SOS con la app cerrada. Si el token pertenecía a otro vecino (mismo celular), lo reasigna.
+      description: Asocia el token FCM al vecino actual para recibir notificaciones push de alertas SOS y de mensajes del chat con la app cerrada. Si el token pertenecía a otro vecino (mismo celular), lo reasigna.
       requestBody:
         required: true
         content:
@@ -570,6 +570,8 @@ paths:
       description: |
         Crea la alerta y una fila `notificado` por cada otro vecino activo, en una sola transacción (RNF-01).
         Si el vecino ya tiene una alerta activa, devuelve esa con 200 y no vuelve a avisar.
+        Si la alerta es nueva, manda un push FCM de alta prioridad (canal `alertas_sos`) a los demás vecinos
+        activos con `data: { tipo: "alerta_sos", alerta_id, vecino_nombre, manzana }`.
       requestBody:
         required: true
         content:
@@ -784,7 +786,11 @@ paths:
     post:
       tags: [Chat]
       summary: Mandar un mensaje
-      description: Texto, foto o las dos (sin ninguna → 400).
+      description: |
+        Texto, foto o las dos (sin ninguna → 400).
+        Después de responder, manda un push FCM (canal `chat_barrio`, `tag: chat_barrio`) a los demás vecinos
+        activos, nunca al autor, con `data: { tipo: "chat_mensaje", mensaje_id, autor_nombre }`. Un error de
+        FCM no afecta la respuesta.
       requestBody:
         required: true
         content:

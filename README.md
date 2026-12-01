@@ -121,4 +121,5 @@ Requiere el plan **Business** o **Cloud**, que incluyen *Node.js Web Apps*. Es e
 - **"En línea"** (RNF-08): `ultimo_acceso` se actualiza como mucho una vez por minuto, no en cada polling de 2 s.
 - **Rate limit** en memoria, solo en `/auth/*`. Alcanza con un proceso Node. Con varias instancias habría que pasar a un store compartido.
 - **Sin CORS.** La app móvil no lo necesita. Si aparece un cliente web, agregar el paquete `cors` con el origen exacto.
-- **Fuera de alcance:** push (FCM), integración automática con el 911, edición de publicaciones.
+- **Push (FCM):** alertas SOS y mensajes del chat, a los demás vecinos activos y sin bloquear la respuesta (`src/push.ts`). Sin credenciales de Firebase, los avisos quedan en `bandejaPush` / `bandejaPushChat` y en la consola.
+- **Fuera de alcance:** integración automática con el 911, edición de publicaciones.

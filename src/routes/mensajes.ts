@@ -5,6 +5,7 @@ import { asc, desc, eq, gt, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { mensajes, vecinos } from '../db/schema.ts';
 import { invalido } from '../errors.ts';
+import { enviarPushChatSinEsperar, tokensDeLosDemas } from '../push.ts';
 import * as validar from '../validar.ts';
 import { fotoPropia } from './fotos.ts';
 import { autor } from './publicaciones.ts';
@@ -51,5 +52,23 @@ rutasMensajes.post('/mensajes', async (req, res) => {
     if (texto === null && fotoId === null) throw invalido('El mensaje necesita texto o una foto.');
     const [r] = await db.insert(mensajes).values({ autorId: req.vecino.id, texto, fotoId }).$returningId();
     const [mensaje] = await buscarMensajes(eq(mensajes.id, r!.id), false);
+
+    // Notificación push a los demás vecinos activos (no bloquea la respuesta del chat).
+    if (mensaje) {
+        const yo = req.vecino.id;
+        void (async () => {
+            const tokens = await tokensDeLosDemas(yo);
+            if (tokens.length > 0) {
+                enviarPushChatSinEsperar({
+                    mensajeId: mensaje.id,
+                    autorNombre: mensaje.autor,
+                    texto: mensaje.texto,
+                    tieneFoto: mensaje.foto_id !== null,
+                    tokens,
+                });
+            }
+        })().catch((e) => console.error('[push] error preparando envío chat:', e?.message));
+    }
+
     res.status(201).json(mensaje);
 });
